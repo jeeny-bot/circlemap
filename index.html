@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>지도</title>
+  <script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=ee4ca5b694129145f0819786d73d107a&libraries=services"></script>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      font-family: "Noto Sans KR", Arial, sans-serif;
+      background: #f2f3f5;
+    }
+
+    #container {
+      display: flex;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    #map {
+      flex: 1;
+      min-width: 0;
+    }
+
+    #sidebar {
+      width: 320px;
+      min-width: 260px;
+      max-width: 360px;
+      background: #ffffff;
+      border-left: 1px solid #e1e5eb;
+      box-shadow: -4px 0 18px rgba(0, 0, 0, 0.06);
+      display: flex;
+      flex-direction: column;
+      padding: 24px;
+      overflow-y: auto;
+    }
+
+    h1 {
+      margin: 0 0 12px;
+      font-size: 22px;
+      color: #22303f;
+    }
+
+    p.description {
+      margin: 0 0 20px;
+      color: #5a6b7c;
+      line-height: 1.6;
+      font-size: 14px;
+    }
+
+    .section {
+      margin-bottom: 24px;
+    }
+
+    .section-title {
+      margin: 0 0 12px;
+      font-size: 15px;
+      font-weight: 700;
+      color: #333;
+    }
+
+    .radius-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .radius-btn {
+      flex: 1 1 calc(50% - 10px);
+      min-width: 120px;
+      border: 1px solid #d6dde6;
+      background: #fafbfc;
+      color: #283845;
+      padding: 12px 12px;
+      border-radius: 12px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: all 0.2s ease;
+      text-align: center;
+    }
+
+    .radius-btn.active {
+      background: #3f88ff;
+      color: #ffffff;
+      border-color: #3f88ff;
+      box-shadow: 0 6px 18px rgba(63, 136, 255, 0.18);
+    }
+
+    .clear-btn {
+      background: #fff;
+      border: 1px solid #e5eaef;
+      color: #283845;
+      padding: 12px 12px;
+      border-radius: 12px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: all 0.2s ease;
+      text-align: center;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+    }
+
+    .info-box {
+      background: #f8fbff;
+      border: 1px solid #d8e4ff;
+      border-radius: 14px;
+      padding: 16px;
+      color: #33415c;
+      line-height: 1.7;
+      font-size: 14px;
+    }
+
+    .info-box strong {
+      display: block;
+      margin-bottom: 8px;
+      color: #1c293d;
+    }
+
+    .region-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 10px;
+    }
+
+    .region-item {
+      background: #ffffff;
+      border: 1px solid #e5eaef;
+      border-radius: 12px;
+      padding: 12px 14px;
+      box-shadow: 0 2px 10px rgba(59, 80, 98, 0.06);
+      font-size: 13px;
+      color: #2f3f55;
+    }
+
+    .region-label {
+      display: inline-block;
+      background: rgba(255, 255, 255, 0.92);
+      color: #2c3d5a;
+      border: 1px solid rgba(71, 92, 125, 0.16);
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    }
+
+    .status {
+      font-size: 13px;
+      color: #5d6e7f;
+      margin-top: 10px;
+    }
+
+    @media (max-width: 950px) {
+      #container {
+        flex-direction: column;
+      }
+
+      #sidebar {
+        width: 100%;
+        max-width: 100%;
+        height: auto;
+        border-left: none;
+        border-top: 1px solid #e1e5eb;
+      }
+
+      .radius-btn {
+        flex: 1 1 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="container">
+    <div id="map"></div>
+    <aside id="sidebar">
+      <h1>반경 행정구역 보기</h1>
+      <p class="description">지도를 클릭하여 기준점을 선택한 뒤, 오른쪽 버튼에서 반경을 선택하세요. 선택된 반경 내에 들어오는 행정구역을 색으로 구분하고 이름을 표시합니다.</p>
+
+      <div class="section">
+        <div class="section-title">1. 반경 선택</div>
+        <div class="radius-buttons">
+          <button class="radius-btn active" data-radius="3000">3 km</button>
+          <button class="radius-btn" data-radius="5000">5 km</button>
+          <button class="radius-btn" data-radius="7000">7 km</button>
+          <button class="radius-btn" data-radius="10000">10 km</button>
+        </div>
+        <div style="margin-top:12px">
+          <label for="radiusRange" style="display:block; font-weight:700; margin-bottom:8px; color:#354a63;">자유 반경 선택 (터치 후 사용)</label>
+          <input id="radiusRange" type="range" min="500" max="20000" step="100" value="3000" style="width:100%;">
+          <div style="margin-top:8px; font-size:13px; color:#576979;">선택값: <span id="radiusRangeValue">3.00 km</span></div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">2. 현재 선택</div>
+        <div class="info-box">
+          <strong>클릭 기준</strong>
+          <div>좌표: <span id="selectedCoords">-</span></div>
+          <div>반경: <span id="selectedRadius">3 km</span></div>
+          <div class="status" id="statusMessage">지도를 클릭하면 행정구역을 표시합니다.</div>
+          <button id="clearOriginBtn" class="clear-btn" style="width:100%; margin-top:14px;">원점 삭제</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">3. 반경 내부 행정구역</div>
+        <ul class="region-list" id="regionList">
+          <li class="region-item">지도를 클릭하여 반경 내 행정구역을 확인하세요.</li>
+        </ul>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    const map = new kakao.maps.Map(document.getElementById('map'), {
+      center: new kakao.maps.LatLng(37.5665, 126.9780),
+      level: 7,
+      draggable: true,
+      scrollwheel: true,
+    });
+
+    const geocoder = new kakao.maps.services.Geocoder();
+    const colors = ['#4c8cff', '#f17b7b', '#58c39d', '#f5c64d', '#a27cff', '#41b8ff'];
+
+    let selectedPoint = null;
+    let selectedRadius = 3000;
+    let centerMarker = null;
+    let searchCircle = null;
+    let regionOverlays = [];
+    let regionLabels = [];
+    let _highlightRequestId = 0;
+    const radiusRange = document.getElementById('radiusRange');
+    const radiusRangeValue = document.getElementById('radiusRangeValue');
+    // 초기 상태: 원점이 선택되기 전에는 슬라이더 비활성화
+    if (radiusRange) radiusRange.disabled = true;
+
+    if (radiusRange) {
+      radiusRange.addEventListener('input', (e) => {
+        const v = Number(e.target.value);
+        radiusRangeValue.textContent = (v / 1000).toFixed(2) + ' km';
+        // 원점이 선택되어 있으면 실시간으로 반경(시각적)만 갱신, 영역 업데이트는 디바운스
+        if (selectedPoint) {
+          setRadius(v, false);
+          if (window._radiusDebounce) clearTimeout(window._radiusDebounce);
+          window._radiusDebounce = setTimeout(() => {
+            // 영역 재계산
+            highlightAdministrativeRegions(selectedPoint);
+          }, 600);
+        }
+      });
+    }
+
+    function setRadius(value, updateRegions = true) {
+      selectedRadius = value;
+      document.querySelectorAll('.radius-btn[data-radius]').forEach(button => {
+        const isActive = Number(button.dataset.radius) === value;
+        button.classList.toggle('active', isActive);
+      });
+      document.getElementById('selectedRadius').textContent = `${value / 1000} km`;
+      if (radiusRange) {
+        radiusRange.value = value;
+        radiusRangeValue.textContent = (value / 1000).toFixed(2) + ' km';
+      }
+      // 즉시 원 크기만 업데이트하여 시각적 반영
+      if (searchCircle) {
+        searchCircle.setRadius(Number(value));
+      }
+      // 필요 시(버튼 클릭 등) 전체 갱신 수행
+      if (updateRegions && selectedPoint) {
+        drawSelection(selectedPoint);
+      }
+    }
+
+    document.querySelectorAll('.radius-btn[data-radius]').forEach(button => {
+      button.addEventListener('click', () => {
+        const radiusValue = Number(button.dataset.radius);
+        if (radiusValue) {
+          if (!selectedPoint) {
+            selectedPoint = map.getCenter();
+          }
+          setRadius(radiusValue, true);
+        }
+      });
+    });
+
+    document.getElementById('clearOriginBtn').addEventListener('click', clearOrigin);
+
+    kakao.maps.event.addListener(map, 'click', function(mouseEvent) {
+      selectedPoint = mouseEvent.latLng;
+      drawSelection(selectedPoint);
+    });
+
+    function drawSelection(latlng) {
+      if (!centerMarker) {
+        centerMarker = new kakao.maps.Marker({
+          map,
+          position: latlng,
+          clickable: false,
+        });
+      } else {
+        centerMarker.setPosition(latlng);
+      }
+
+      if (!searchCircle) {
+        searchCircle = new kakao.maps.Circle({
+          map,
+          center: latlng,
+          radius: selectedRadius,
+          strokeWeight: 3,
+          strokeColor: '#1f73ff',
+          strokeOpacity: 0.8,
+          fillColor: '#1f73ff',
+          fillOpacity: 0.12,
+        });
+      } else {
+        searchCircle.setCenter(latlng);
+        searchCircle.setRadius(selectedRadius);
+      }
+
+      map.panTo(latlng);
+      updateInfo(latlng);
+      // 슬라이더 활성화 및 값 동기화
+      if (radiusRange) {
+        radiusRange.disabled = false;
+        radiusRange.value = selectedRadius;
+        radiusRangeValue.textContent = (selectedRadius / 1000).toFixed(2) + ' km';
+      }
+      clearRegionOverlays();
+      highlightAdministrativeRegions(latlng);
+    }
+
+    function updateInfo(latlng) {
+      document.getElementById('selectedCoords').textContent = `${latlng.getLat().toFixed(6)}, ${latlng.getLng().toFixed(6)}`;
+      document.getElementById('statusMessage').textContent = '행정구역 정보를 불러오고 있습니다...';
+    }
+
+    function clearOrigin() {
+      if (centerMarker) {
+        centerMarker.setMap(null);
+        centerMarker = null;
+      }
+      if (searchCircle) {
+        searchCircle.setMap(null);
+        searchCircle = null;
+      }
+      clearRegionOverlays();
+      selectedPoint = null;
+      document.getElementById('selectedCoords').textContent = '-';
+      document.getElementById('statusMessage').textContent = '원점이 제거되었습니다. 지도를 터치하여 새로운 기준점을 선택하세요.';
+      document.getElementById('regionList').innerHTML = '<li class="region-item">지도를 클릭하여 반경 내 행정구역을 확인하세요.</li>';
+      if (radiusRange) {
+        radiusRange.disabled = true;
+        radiusRangeValue.textContent = '—';
+      }
+    }
+
+    function clearRegionOverlays() {
+      regionOverlays.forEach(overlay => overlay.setMap(null));
+      regionLabels.forEach(label => label.setMap(null));
+      regionOverlays = [];
+      regionLabels = [];
+    }
+
+    function getSamplePoints(center, radius) {
+      const points = [];
+      // 중심점 추가
+      points.push(center);
+
+      // 반경 크기에 따라 샘플링 밀도 조절 (더 넓은 반경일수록 더 촘촘히 탐색)
+      const numRings = radius >= 10000 ? 4 : 3;
+      const pointsPerRing = radius >= 10000 ? [6, 12, 18, 24] : [6, 12, 18];
+      const ringRatios = radius >= 10000 ? [0.25, 0.5, 0.75, 1.0] : [0.33, 0.66, 1.0];
+
+      for (let i = 0; i < numRings; i++) {
+        const ratio = ringRatios[i];
+        const count = pointsPerRing[i];
+        const step = 360 / count;
+        for (let j = 0; j < count; j++) {
+          const angle = j * step;
+          points.push(offsetLatLng(center, radius * ratio, angle));
+        }
+      }
+      return points;
+    }
+
+    // 다각형을 그리기 위해 중심점을 기준으로 점들을 각도순으로 정렬하는 함수
+    function sortPointsByAngle(points, centroid) {
+      const cLat = centroid.getLat();
+      const cLng = centroid.getLng();
+      return points.slice().sort((a, b) => {
+        const angleA = Math.atan2(a.getLat() - cLat, a.getLng() - cLng);
+        const angleB = Math.atan2(b.getLat() - cLat, b.getLng() - cLng);
+        return angleA - angleB;
+      });
+    }
+
+    function offsetLatLng(center, distance, bearing) {
+      const lat = center.getLat();
+      const lng = center.getLng();
+      const rad = (Math.PI / 180) * bearing;
+      const earthRadius = 6371000;
+      const deltaLat = distance * Math.cos(rad) / earthRadius;
+      const deltaLng = distance * Math.sin(rad) / (earthRadius * Math.cos(lat * Math.PI / 180));
+      return new kakao.maps.LatLng(lat + deltaLat * (180 / Math.PI), lng + deltaLng * (180 / Math.PI));
+    }
+
+    function getRegionName(latlng) {
+      return new Promise(resolve => {
+        geocoder.coord2RegionCode(latlng.getLng(), latlng.getLat(), (result, status) => {
+          if (status === kakao.maps.services.Status.OK && result.length > 0) {
+            const region = result[0];
+            const name = region.region_3depth_name || region.region_2depth_name || region.region_1depth_name || '알 수 없음';
+            resolve({ latlng, name });
+          } else {
+            resolve({ latlng, name: '알 수 없음' });
+          }
+        });
+      });
+    }
+
+    function highlightAdministrativeRegions(center) {
+      // 이전 오버레이가 남아있지 않도록 항상 먼저 제거
+      clearRegionOverlays();
+      document.getElementById('statusMessage').textContent = '행정구역 정보를 불러오고 있습니다...';
+      if (!center) return;
+
+      const requestId = ++_highlightRequestId;
+      const points = getSamplePoints(center, selectedRadius);
+      Promise.all(points.map(getRegionName)).then(results => {
+        // 요청이 오래된 경우 무시
+        if (requestId !== _highlightRequestId) return;
+
+        const grouped = {};
+        results.forEach(item => {
+          // 유효하지 않은 이름이나 '알 수 없음'은 제외
+          if (item.name && item.name !== '알 수 없음') {
+            if (!grouped[item.name]) grouped[item.name] = [];
+            grouped[item.name].push(item.latlng);
+          }
+        });
+
+        const entries = Object.entries(grouped).sort((a, b) => b[1].length - a[1].length);
+
+        if (entries.length === 0) {
+          document.getElementById('statusMessage').textContent = '반경 내 행정구역을 찾을 수 없습니다.';
+          document.getElementById('regionList').innerHTML = '<li class="region-item">노출된 행정구역이 없습니다.</li>';
+          return;
+        }
+
+        updateRegionList(entries);
+
+        entries.forEach(([name, latlngs], index) => {
+          const color = colors[index % colors.length];
+          const centroid = getCentroid(latlngs);
+
+          if (latlngs.length >= 3) {
+            // 다각형이 꼬이지 않도록 각도 기준 정렬 후 렌더링
+            const sortedPath = sortPointsByAngle(latlngs, centroid);
+            const polygon = new kakao.maps.Polygon({
+              map,
+              path: sortedPath,
+              strokeWeight: 2,
+              strokeColor: color,
+              strokeOpacity: 0.9,
+              fillColor: color,
+              fillOpacity: 0.18,
+            });
+            regionOverlays.push(polygon);
+          } else {
+            // 소수점 분포인 경우 중심 위치에 작은 영역(원) 표시
+            const miniCircle = new kakao.maps.Circle({
+              map,
+              center: centroid,
+              radius: selectedRadius / 5,
+              strokeWeight: 2,
+              strokeColor: color,
+              strokeOpacity: 0.9,
+              fillColor: color,
+              fillOpacity: 0.18,
+            });
+            regionOverlays.push(miniCircle);
+          }
+
+          const label = new kakao.maps.CustomOverlay({
+            map,
+            position: centroid,
+            content: `<div class="region-label">${name}</div>`,
+            yAnchor: 1,
+          });
+          regionLabels.push(label);
+        });
+
+        document.getElementById('statusMessage').textContent = '반경 내 행정구역이 색상과 이름으로 표시되었습니다.';
+      });
+    }
+
+    function getCentroid(points) {
+      const total = points.length;
+      const sum = points.reduce((acc, point) => {
+        acc.lat += point.getLat();
+        acc.lng += point.getLng();
+        return acc;
+      }, { lat: 0, lng: 0 });
+      return new kakao.maps.LatLng(sum.lat / total, sum.lng / total);
+    }
+
+    function updateRegionList(entries) {
+      const list = document.getElementById('regionList');
+      list.innerHTML = '';
+      entries.forEach(([name, latlngs], index) => {
+        const item = document.createElement('li');
+        item.className = 'region-item';
+        item.textContent = `${name} (${latlngs.length}개 지점)`;
+        list.appendChild(item);
+      });
+    }
+  </script>
+</body>
+</html>
